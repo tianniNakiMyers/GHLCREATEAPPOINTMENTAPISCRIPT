@@ -25,7 +25,7 @@ GHL_HEADERS = {
 
 
 # Name of the CSV column that contains the lead ID
-PHONE_COLUMN = "PhoneSource"
+PHONE_COLUMN = "PhoneDestination"
 
 # Delay between requests to avoid rate limits
 REQUEST_DELAY_SECONDS = 0.5
@@ -37,33 +37,16 @@ REQUEST_TIMEOUT_SECONDS = 300
 MAX_RETRIES = 1
 
 #get lead id from csv file export GHL
-def get_lead_id_from_ghl_export(phone_number): #TO DO: TRYING TO GET THE LEAD ID DATA!!!!! _ REQUEST ARE NOT BEING SENT
+def get_lead_id_from_ghl_export(phone_number): 
   
-    # df = pd.read_csv(GHL_LEADS)
-    
-    # result = df[df["Phone"] == '1' + phone_number].iloc[0]
-
-    # # if result.empty:
-    # #     return None
-    # print(phone_number)
-    # print(result)
-    # exit()
-
-    # return str(result["Contact Id"].iloc[0]).strip()
     for chunk in pd.read_csv(GHL_LEADS, chunksize=50000,dtype=str, encoding="utf-8-sig"):
-        print(type(chunk["Phone"]))
-        print(chunk["Phone"])
-        exit()
+   
         result = chunk[chunk["Phone"] == "1" + phone_number]
         
         if not result.empty:
-            print('not empty')
-            print(result.iloc[0])
-            exit()
-            exit()
+            return str(result["Contact Id"].iloc[0]).strip()
             break
-    print(result)
-    exit()
+    
 
 def read_appointments_csv(file_path: str) -> List[Dict[str, str]]:
     with open(file_path, mode="r", newline="", encoding="utf-8-sig") as f:
@@ -155,7 +138,7 @@ def get_api_payload(apt, ghl_lead_id):
     location_id = get_location_id(apt['Agent'])
 
 
-    dt = datetime.fromisoformat(format_date(apt['LogDate']))
+    dt = datetime.fromisoformat(format_date(apt['CreateDate']))
     end_time = dt + timedelta(minutes=15)
   
     return {
@@ -173,7 +156,7 @@ def get_api_payload(apt, ghl_lead_id):
         "calendarId": calendar_id, #Required
         "locationId": location_id, #Required
         "contactId": ghl_lead_id, #Required
-        "startTime": format_date(apt['LogDate']), #Required
+        "startTime": format_date(apt['CreateDate']), #Required
         "endTime": end_time.isoformat()
         }
 
@@ -185,11 +168,9 @@ def api_create_appointment(session: requests.Session, lead_id: str, payload) -> 
     """
 
     print('Sending API req')   
-    print(payload)
-    exit()
+    
     response = session.post(GHL_API_URL_.format(ghl_lead_id=lead_id), json=payload, headers=GHL_HEADERS, timeout=REQUEST_TIMEOUT_SECONDS)
-    print(response.status_code)
-    exit()
+  
     if response.status_code == 201:
         print("Sucessfully Created Appointment for " + lead_id)
     elif response.status_code == 400:
@@ -223,7 +204,7 @@ def main() -> None:
 
                 if row['Agent'] in active_agents:
                     appointment = get_api_payload(row, ghl_lead_id)
-                    
+                   
                     api_create_appointment(session, ghl_lead_id, appointment)
 
           
